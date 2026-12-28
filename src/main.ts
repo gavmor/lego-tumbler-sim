@@ -2,15 +2,19 @@ import "./style.css";
 import {
   BRICK_KIND_IDS,
   BRICK_SPECS,
+  CURRENCIES,
   FL_OZ_TO_CM3,
-  LEGO_COM_FREE_SHIPPING_THRESHOLD_USD,
-  LEGO_COM_PAB_SERVICE_FEE_THRESHOLD_USD,
   computeTumblerSpec,
+  detectDefaultCurrency,
+  formatMoney,
+  getBrickPabPrice,
   type BrickPresetId,
+  type CurrencyCode,
+  type CurrencyConfig,
   type PackingMode,
   type TumblerShapeId,
 } from "./constants.ts";
-import { LegoTumblerPhysics, type SimulationStats } from "./physics.ts";
+import { LegoTumblerPhysics, type PricingConfig, type SimulationStats } from "./physics.ts";
 import { LegoTumblerScene } from "./scene.ts";
 
 function getEl<T extends HTMLElement>(id: string): T {
@@ -21,17 +25,26 @@ function getEl<T extends HTMLElement>(id: string): T {
   return el as T;
 }
 
-function formatSavings(diffUsd: number): {
+function formatSavings(
+  diff: number,
+  currency: CurrencyConfig,
+): {
   text: string;
   tone: "positive" | "negative" | "neutral";
 } {
-  if (diffUsd >= 0.05) {
-    return { text: `Save $${diffUsd.toFixed(2)}`, tone: "positive" };
+  if (diff >= 0.05) {
+    return { text: `Save ${formatMoney(diff, currency)}`, tone: "positive" };
   }
-  if (diffUsd <= -0.05) {
-    return { text: `+$${Math.abs(diffUsd).toFixed(2)} more`, tone: "negative" };
+  if (diff <= -0.05) {
+    return { text: `+${formatMoney(Math.abs(diff), currency)} more`, tone: "negative" };
   }
   return { text: "Break-even", tone: "neutral" };
+}
+
+function appendInlineCode(parent: HTMLElement, text: string): void {
+  const code = document.createElement("code");
+  code.textContent = text;
+  parent.append(code);
 }
 
 async function boot(): Promise<void> {
@@ -50,17 +63,22 @@ async function boot(): Promise<void> {
   const btnExplainPab = getEl<HTMLButtonElement>("btn-explain-pab");
   const btnCloseExplainer = getEl<HTMLButtonElement>("btn-close-explainer");
   const explainerBackdrop = getEl<HTMLDivElement>("explainer-backdrop");
+  const explainerPabHeadingEl = getEl<HTMLHeadingElement>("explainer-pab-heading");
+  const explainerPabLeadEl = getEl<HTMLParagraphElement>("explainer-pab-lead");
   const receiptRowsEl = getEl<HTMLTableSectionElement>("receipt-rows");
   const receiptPartsEl = getEl<HTMLTableCellElement>("receipt-parts");
   const receiptFeeEl = getEl<HTMLTableCellElement>("receipt-fee");
   const receiptFeeNoteEl = getEl<HTMLSpanElement>("receipt-fee-note");
+  const receiptShipLabelEl = getEl<HTMLSpanElement>("receipt-ship-label");
   const receiptShipEl = getEl<HTMLTableCellElement>("receipt-ship");
   const receiptShipNoteEl = getEl<HTMLSpanElement>("receipt-ship-note");
+  const receiptStoreLabelEl = getEl<HTMLSpanElement>("receipt-store-label");
   const receiptTotalEl = getEl<HTMLTableCellElement>("receipt-total");
   const verdictStandaloneEl = getEl<HTMLElement>("verdict-standalone");
   const verdictStandaloneSubEl = getEl<HTMLSpanElement>("verdict-standalone-sub");
   const verdictPartsOnlyEl = getEl<HTMLElement>("verdict-parts-only");
   const verdictPartsOnlySubEl = getEl<HTMLSpanElement>("verdict-parts-only-sub");
+  const explainerPabFootnoteEl = getEl<HTMLParagraphElement>("explainer-pab-footnote");
   const mathFrustumEl = getEl<HTMLElement>("math-frustum");
   const mathDensityEl = getEl<HTMLElement>("math-density");
 
@@ -68,7 +86,9 @@ async function boot(): Promise<void> {
   const modeNoteEl = getEl<HTMLSpanElement>("mode-note");
   const labelVolumeEl = getEl<HTMLSpanElement>("label-volume");
   const labelDimsEl = getEl<HTMLSpanElement>("label-dims");
+  const labelCurrencyRegionEl = getEl<HTMLSpanElement>("label-currency-region");
   const labelPriceEl = getEl<HTMLSpanElement>("label-price");
+  const labelShipThresholdEl = getEl<HTMLSpanElement>("label-ship-threshold");
 
   const btnPour = getEl<HTMLButtonElement>("btn-pour");
   const btnInstant = getEl<HTMLButtonElement>("btn-instant");
@@ -84,6 +104,7 @@ async function boot(): Promise<void> {
 
   const sliderVolume = getEl<HTMLInputElement>("slider-volume");
   const sliderPrice = getEl<HTMLInputElement>("slider-price");
+  const sliderShipThreshold = getEl<HTMLInputElement>("slider-ship-threshold");
 
   const presetButtons = Array.from(
     document.querySelectorAll<HTMLButtonElement>("#preset-buttons .seg-btn"),
@@ -94,6 +115,9 @@ async function boot(): Promise<void> {
   const shapeButtons = Array.from(
     document.querySelectorAll<HTMLButtonElement>("#shape-buttons .seg-btn"),
   );
+  const currencyButtons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>("#currency-buttons .seg-btn"),
+  );
   const camIso = getEl<HTMLButtonElement>("cam-iso");
   const camTop = getEl<HTMLButtonElement>("cam-top");
   const camSide = getEl<HTMLButtonElement>("cam-side");
@@ -103,13 +127,29 @@ async function boot(): Promise<void> {
   let shape: TumblerShapeId = "pint";
   let preset: BrickPresetId = "2x4";
   let mode: PackingMode = "pour";
-  let cupPriceUsd = 15;
+  let currencyCode: CurrencyCode = detectDefaultCurrency();
+  let currency: CurrencyConfig = CURRENCIES[currencyCode];
+  let cupPrice = 15;
+  let freeShippingThreshold = currency.defaultFreeShippingThreshold;
   let explainerOpen = false;
   let mobileControlsOpen = false;
+
+  for (const btn of currencyButtons) {
+    btn.classList.toggle("active", btn.dataset.currency === currencyCode);
+  }
+  sliderShipThreshold.value = String(freeShippingThreshold);
 
   let tumblerSpec = computeTumblerSpec(volumeOz, shape);
   const physics = await LegoTumblerPhysics.create(tumblerSpec);
   const scene = new LegoTumblerScene(viewport, tumblerSpec);
+
+  function getPricing(): PricingConfig {
+    return {
+      cupPrice,
+      currency,
+      freeShippingThreshold,
+    };
+  }
 
   function setMobileControlsOpen(open: boolean): void {
     mobileControlsOpen = open;
@@ -122,7 +162,7 @@ async function boot(): Promise<void> {
     explainerOpen = open;
     explainerBackdrop.hidden = !open;
     if (open) {
-      renderExplainer(physics.getStats(cupPriceUsd));
+      renderExplainer(physics.getStats(getPricing()));
     }
   }
 
@@ -143,8 +183,13 @@ async function boot(): Promise<void> {
     }
 
     modeNoteEl.textContent = mode === "pour" ? "Rapier3D WASM" : "2D layer circle-packer";
-    labelPriceEl.textContent = `$${cupPriceUsd.toFixed(2)}`;
-    statCupPriceEl.textContent = `$${cupPriceUsd.toFixed(2)} cup`;
+    labelCurrencyRegionEl.textContent = `${currency.regionName} · ${currency.storeLabel}`;
+    labelPriceEl.textContent = formatMoney(cupPrice, currency);
+    labelShipThresholdEl.textContent =
+      freeShippingThreshold === 0
+        ? `Free (${formatMoney(0, currency, 0)})`
+        : formatMoney(freeShippingThreshold, currency, 0);
+    statCupPriceEl.textContent = `${formatMoney(cupPrice, currency)} cup`;
 
     const isStacked = mode === "stacked";
     btnPour.disabled = isStacked;
@@ -157,6 +202,22 @@ async function boot(): Promise<void> {
   }
 
   function renderExplainer(stats: SimulationStats): void {
+    explainerPabHeadingEl.textContent = `1. ${currency.storeLabel} Pick a Brick (PaB) Estimate (${currency.code})`;
+    explainerPabLeadEl.textContent = "";
+    const strongPab = document.createElement("strong");
+    strongPab.textContent = "PaB";
+    const strongPick = document.createElement("strong");
+    strongPick.textContent = "Pick a Brick";
+    explainerPabLeadEl.append(
+      strongPab,
+      ` is ${currency.storeLabel}'s official `,
+      strongPick,
+      " store for individual loose parts, priced per piece plus small-order fees:",
+    );
+
+    receiptStoreLabelEl.textContent = currency.storeLabel;
+    receiptShipLabelEl.textContent = `${currency.regionName} standard shipping`;
+
     // 1. Live itemized PaB receipt
     receiptRowsEl.textContent = "";
     let hasRows = false;
@@ -165,7 +226,8 @@ async function boot(): Promise<void> {
       if (qty <= 0) continue;
       hasRows = true;
       const spec = BRICK_SPECS[kind];
-      const lineTotal = qty * spec.pabUnitPriceUsd;
+      const unitPrice = getBrickPabPrice(kind, currency);
+      const lineTotal = qty * unitPrice;
 
       const tr = document.createElement("tr");
       const tdName = document.createElement("td");
@@ -175,10 +237,10 @@ async function boot(): Promise<void> {
       tdQty.textContent = String(qty);
       const tdUnit = document.createElement("td");
       tdUnit.className = "num";
-      tdUnit.textContent = `$${spec.pabUnitPriceUsd.toFixed(2)}`;
+      tdUnit.textContent = formatMoney(unitPrice, currency);
       const tdSub = document.createElement("td");
       tdSub.className = "num";
-      tdSub.textContent = `$${lineTotal.toFixed(2)}`;
+      tdSub.textContent = formatMoney(lineTotal, currency);
       tr.append(tdName, tdQty, tdUnit, tdSub);
       receiptRowsEl.append(tr);
     }
@@ -193,45 +255,74 @@ async function boot(): Promise<void> {
       receiptRowsEl.append(tr);
     }
 
-    receiptPartsEl.textContent = `$${stats.pabPartsUsd.toFixed(2)}`;
+    const feeAmt = formatMoney(currency.pabServiceFee, currency);
+    const feeThresh = formatMoney(currency.pabServiceFeeThreshold, currency, 0);
+    const feeThreshExact = formatMoney(currency.pabServiceFeeThreshold, currency);
+    receiptPartsEl.textContent = formatMoney(stats.pabParts, currency);
     receiptFeeEl.textContent =
-      stats.insideCount > 0 ? `$${stats.pabServiceFeeUsd.toFixed(2)}` : "$0.00";
+      stats.insideCount > 0 ? formatMoney(stats.pabServiceFee, currency) : formatMoney(0, currency);
     receiptFeeNoteEl.textContent =
       stats.insideCount === 0
-        ? `($7.00 under $${LEGO_COM_PAB_SERVICE_FEE_THRESHOLD_USD} parts; waived at $${LEGO_COM_PAB_SERVICE_FEE_THRESHOLD_USD}+)`
-        : stats.pabServiceFeeUsd > 0
-          ? `(applied: parts subtotal < $${LEGO_COM_PAB_SERVICE_FEE_THRESHOLD_USD}.00)`
-          : `(waived: parts subtotal ≥ $${LEGO_COM_PAB_SERVICE_FEE_THRESHOLD_USD}.00)`;
+        ? `(${feeAmt} under ${feeThresh} parts; waived at ${feeThresh}+)`
+        : stats.pabServiceFee > 0
+          ? `(applied: parts subtotal < ${feeThreshExact})`
+          : `(waived: parts subtotal ≥ ${feeThreshExact})`;
 
+    const shipAmt = formatMoney(currency.standardShipping, currency);
+    const shipThresh = formatMoney(freeShippingThreshold, currency, 0);
+    const shipThreshExact = formatMoney(freeShippingThreshold, currency);
     receiptShipEl.textContent =
-      stats.insideCount > 0 ? `$${stats.pabShippingUsd.toFixed(2)}` : "$0.00";
-    receiptShipNoteEl.textContent =
-      stats.insideCount === 0
-        ? `($6.95 under $${LEGO_COM_FREE_SHIPPING_THRESHOLD_USD} order; free at $${LEGO_COM_FREE_SHIPPING_THRESHOLD_USD}+)`
-        : stats.pabShippingUsd > 0
-          ? `(applied: order < $${LEGO_COM_FREE_SHIPPING_THRESHOLD_USD}.00)`
-          : `(free shipping: order ≥ $${LEGO_COM_FREE_SHIPPING_THRESHOLD_USD}.00)`;
+      stats.insideCount > 0 ? formatMoney(stats.pabShipping, currency) : formatMoney(0, currency);
+    if (freeShippingThreshold === 0) {
+      receiptShipNoteEl.textContent = `(free shipping selected: threshold set to ${shipThresh})`;
+    } else if (stats.insideCount === 0) {
+      receiptShipNoteEl.textContent = `(${shipAmt} under ${shipThresh} order; free at ${shipThresh}+)`;
+    } else if (stats.pabShipping > 0) {
+      receiptShipNoteEl.textContent = `(applied: parts subtotal < ${shipThreshExact})`;
+    } else {
+      receiptShipNoteEl.textContent = `(free shipping: parts subtotal ≥ ${shipThreshExact})`;
+    }
 
-    receiptTotalEl.textContent = `$${stats.pabStandaloneTotalUsd.toFixed(2)}`;
+    receiptTotalEl.textContent = formatMoney(stats.pabStandaloneTotal, currency);
 
     verdictStandaloneEl.classList.remove("positive", "negative");
     verdictPartsOnlyEl.classList.remove("positive", "negative");
     if (stats.insideCount > 0) {
-      const standalone = formatSavings(stats.savingsVsPabUsd);
+      const standalone = formatSavings(stats.savingsVsPab, currency);
       verdictStandaloneEl.textContent = standalone.text;
       if (standalone.tone !== "neutral") verdictStandaloneEl.classList.add(standalone.tone);
-      verdictStandaloneSubEl.textContent = `$${cupPriceUsd.toFixed(2)} cup vs. $${stats.pabStandaloneTotalUsd.toFixed(2)} shipped`;
+      verdictStandaloneSubEl.textContent = `${formatMoney(cupPrice, currency)} cup vs. ${formatMoney(stats.pabStandaloneTotal, currency)} shipped`;
 
-      const partsOnly = formatSavings(stats.savingsVsPabPartsOnlyUsd);
+      const partsOnly = formatSavings(stats.savingsVsPabPartsOnly, currency);
       verdictPartsOnlyEl.textContent = partsOnly.text;
       if (partsOnly.tone !== "neutral") verdictPartsOnlyEl.classList.add(partsOnly.tone);
-      verdictPartsOnlySubEl.textContent = `$${cupPriceUsd.toFixed(2)} cup vs. $${stats.pabPartsUsd.toFixed(2)} parts only`;
+      verdictPartsOnlySubEl.textContent = `${formatMoney(cupPrice, currency)} cup vs. ${formatMoney(stats.pabParts, currency)} parts only`;
     } else {
       verdictStandaloneEl.textContent = "—";
       verdictStandaloneSubEl.textContent = "Includes fees + shipping";
       verdictPartsOnlyEl.textContent = "—";
-      verdictPartsOnlySubEl.textContent = "Excludes service fee & shipping";
+      verdictPartsOnlySubEl.textContent = "Excludes fee & shipping";
     }
+
+    explainerPabFootnoteEl.textContent = "";
+    explainerPabFootnoteEl.append(`Assumed ${currency.regionName} PaB averages: 2×4 `);
+    appendInlineCode(explainerPabFootnoteEl, formatMoney(currency.pabUnitPrices["2x4"], currency));
+    explainerPabFootnoteEl.append(", 2×2 ");
+    appendInlineCode(explainerPabFootnoteEl, formatMoney(currency.pabUnitPrices["2x2"], currency));
+    explainerPabFootnoteEl.append(", 1×2 ");
+    appendInlineCode(explainerPabFootnoteEl, formatMoney(currency.pabUnitPrices["1x2"], currency));
+    explainerPabFootnoteEl.append(", 1×1 ");
+    appendInlineCode(explainerPabFootnoteEl, formatMoney(currency.pabUnitPrices["1x1"], currency));
+    explainerPabFootnoteEl.append(", 2×2 Plate ");
+    appendInlineCode(
+      explainerPabFootnoteEl,
+      formatMoney(currency.pabUnitPrices.plate2x2, currency),
+    );
+    explainerPabFootnoteEl.append(" (varies slightly by color). LEGO Classic bulk boxes average ~");
+    appendInlineCode(explainerPabFootnoteEl, currency.classicBoxRangeText);
+    explainerPabFootnoteEl.append(
+      "; used common bricks on BrickLink can run less before shipping.",
+    );
 
     // 2. Live volume & packing density formulas
     const r0 = tumblerSpec.bottomRadiusCm.toFixed(2);
@@ -262,20 +353,20 @@ async function boot(): Promise<void> {
     statDensityEl.textContent = `${stats.packingEfficiencyPct.toFixed(1)}%`;
     statVolumeEl.textContent = `${Math.round(stats.brickVolumeCm3)} / ${Math.round(stats.tumblerVolumeCm3)} cm³`;
 
-    if (stats.costPerBrickUsd !== null) {
-      statUnitCostEl.textContent = `$${stats.costPerBrickUsd.toFixed(2)}`;
-      const verdict = formatSavings(stats.savingsVsPabUsd);
+    if (stats.costPerBrick !== null) {
+      statUnitCostEl.textContent = formatMoney(stats.costPerBrick, currency);
+      const verdict = formatSavings(stats.savingsVsPab, currency);
       statVsWebEl.classList.remove("positive", "negative");
       statVsWebEl.textContent = verdict.text;
       if (verdict.tone !== "neutral") {
         statVsWebEl.classList.add(verdict.tone);
       }
-      statWebDetailEl.textContent = `Web ~$${stats.pabStandaloneTotalUsd.toFixed(2)} ($${stats.pabPartsUsd.toFixed(2)} parts)`;
+      statWebDetailEl.textContent = `Web ${formatMoney(stats.pabStandaloneTotal, currency)} (${formatMoney(stats.pabParts, currency)} parts)`;
     } else {
       statUnitCostEl.textContent = "—";
       statVsWebEl.textContent = "—";
       statVsWebEl.classList.remove("positive", "negative");
-      statWebDetailEl.textContent = "incl. fees & shipping";
+      statWebDetailEl.textContent = "incl. fees & ship";
     }
 
     if (stats.isPouring) {
@@ -304,7 +395,7 @@ async function boot(): Promise<void> {
       physics.startPour();
     }
     scene.syncFromPhysics(physics.getBricks(), physics.getTumblerOffset());
-    renderStats(physics.getStats(cupPriceUsd));
+    renderStats(physics.getStats(getPricing()));
   }
 
   function togglePour(): void {
@@ -313,13 +404,13 @@ async function boot(): Promise<void> {
     } else {
       physics.startPour();
     }
-    renderStats(physics.getStats(cupPriceUsd));
+    renderStats(physics.getStats(getPricing()));
   }
 
   function runInstant(): void {
     physics.runInstantFill();
     scene.syncFromPhysics(physics.getBricks(), physics.getTumblerOffset());
-    renderStats(physics.getStats(cupPriceUsd));
+    renderStats(physics.getStats(getPricing()));
   }
 
   // Event bindings
@@ -353,6 +444,20 @@ async function boot(): Promise<void> {
     });
   }
 
+  for (const btn of currencyButtons) {
+    btn.addEventListener("click", () => {
+      const next = btn.dataset.currency as CurrencyCode | undefined;
+      if (!next || next === currencyCode) return;
+      currencyCode = next;
+      currency = CURRENCIES[next];
+      freeShippingThreshold = currency.defaultFreeShippingThreshold;
+      sliderShipThreshold.value = String(freeShippingThreshold);
+      for (const b of currencyButtons) b.classList.toggle("active", b === btn);
+      updateSpecLabels();
+      renderStats(physics.getStats(getPricing()));
+    });
+  }
+
   btnPour.addEventListener("click", togglePour);
   btnMobilePour.addEventListener("click", togglePour);
 
@@ -373,7 +478,7 @@ async function boot(): Promise<void> {
   btnTrim.addEventListener("click", () => {
     physics.trimOverflow();
     scene.syncFromPhysics(physics.getBricks(), physics.getTumblerOffset());
-    renderStats(physics.getStats(cupPriceUsd));
+    renderStats(physics.getStats(getPricing()));
   });
 
   btnReset.addEventListener("click", () => {
@@ -386,9 +491,15 @@ async function boot(): Promise<void> {
   });
 
   sliderPrice.addEventListener("input", () => {
-    cupPriceUsd = Number(sliderPrice.value);
+    cupPrice = Number(sliderPrice.value);
     updateSpecLabels();
-    renderStats(physics.getStats(cupPriceUsd));
+    renderStats(physics.getStats(getPricing()));
+  });
+
+  sliderShipThreshold.addEventListener("input", () => {
+    freeShippingThreshold = Number(sliderShipThreshold.value);
+    updateSpecLabels();
+    renderStats(physics.getStats(getPricing()));
   });
 
   function setActiveCam(active: HTMLButtonElement, kind: "iso" | "top" | "side"): void {
@@ -445,7 +556,7 @@ async function boot(): Promise<void> {
 
     uiFrameCounter += 1;
     if (uiFrameCounter % 4 === 0) {
-      renderStats(physics.getStats(cupPriceUsd));
+      renderStats(physics.getStats(getPricing()));
     }
   }
   animate();

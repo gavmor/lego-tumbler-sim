@@ -10,8 +10,8 @@ Built entirely with permissively licensed FOSS:
 
 ## How Pick a Brick (PaB) & Packing Math Work
 
-- **Pick a Brick (PaB) parts estimate (US LEGO.com)**: Each brick counted inside the tumbler is priced using representative US Pick a Brick averages (`2×4`: `$0.23`, `2×2`: `$0.13`, `1×2`: `$0.10`, `1×1`: `$0.07`, `2×2 Plate`: `$0.07`; actual LEGO.com prices vary slightly by color).
-- **Small-order fees**: Standalone LEGO.com Pick a Brick orders in the US add a **`$7.00` service fee** when the PaB parts subtotal is under `$14.00` (waived at `$14+`) and **`$6.95` standard shipping** on orders under `$35.00` (free at `$35+`). The in-app **How PaB & math work** breakdown shows both the standalone total and the parts-only comparison (for orders already meeting free shipping).
+- **Regional Pick a Brick (PaB) estimates (`CAD`, `USD`, `EUR`, `GBP`, `AUD`)**: Each brick counted inside the tumbler is priced using representative regional LEGO.com Pick a Brick averages (for example, Canada `LEGO.com CA` defaults to `2×4`: `CA$0.29`, `2×2`: `CA$0.16`, `1×2`: `CA$0.13`, `1×1`: `CA$0.09`, `2×2 Plate`: `CA$0.09`; actual LEGO.com prices vary slightly by color).
+- **Small-order fees & configurable free-shipping threshold**: Standalone LEGO.com Pick a Brick orders apply each region's service fee (e.g. Canada `CA$9.50` under `CA$20`, US `$7.00` under `$14`) and standard shipping (e.g. Canada `CA$7.95`, US `$6.95`) whenever the parts subtotal is below the **Free Ship At** threshold (defaulting to each region's standard threshold, such as `CA$35` / `$35`, or slide to `0` to model free shipping). The in-app **How PaB works** receipt shows both the standalone total and parts-only comparison.
 - **Exact tumbler volume**: Inner height is solved analytically from the truncated cone volume formula `V = (π·h/3)·(r₀² + r₀·r₁ + r₁²)` (`1 US fl oz = 29.574 cm³`, so `16 oz = 473.2 cm³`).
 - **Packing density**: Computed as `Σ(nominal interlocked brick pitch volume) ÷ tumbler volume`, where each brick's pitch envelope is `studsX × 8 mm × studsZ × 8 mm × 9.6 mm` (`3.2 mm` for plates).
 

@@ -4,19 +4,23 @@ import {
   BRICK_KIND_IDS,
   BRICK_SPECS,
   LEGO_COLORS,
-  LEGO_COM_FREE_SHIPPING_THRESHOLD_USD,
-  LEGO_COM_PAB_SERVICE_FEE_THRESHOLD_USD,
-  LEGO_COM_PAB_SERVICE_FEE_USD,
-  LEGO_COM_SHIPPING_USD,
   STUD_HEIGHT_CM,
   STUD_PITCH_CM,
+  getBrickPabPrice,
   pickBrickKindForPreset,
   tumblerInnerRadiusAtY,
   type BrickKindId,
   type BrickPresetId,
+  type CurrencyConfig,
   type PackingMode,
   type TumblerGeometrySpec,
 } from "./constants.ts";
+
+export interface PricingConfig {
+  readonly cupPrice: number;
+  readonly currency: CurrencyConfig;
+  readonly freeShippingThreshold: number;
+}
 
 export interface BrickInstance {
   readonly id: number;
@@ -35,13 +39,13 @@ export interface SimulationStats {
   readonly brickVolumeCm3: number;
   readonly tumblerVolumeCm3: number;
   readonly packingEfficiencyPct: number;
-  readonly costPerBrickUsd: number | null;
-  readonly pabPartsUsd: number;
-  readonly pabServiceFeeUsd: number;
-  readonly pabShippingUsd: number;
-  readonly pabStandaloneTotalUsd: number;
-  readonly savingsVsPabUsd: number;
-  readonly savingsVsPabPartsOnlyUsd: number;
+  readonly costPerBrick: number | null;
+  readonly pabParts: number;
+  readonly pabServiceFee: number;
+  readonly pabShipping: number;
+  readonly pabStandaloneTotal: number;
+  readonly savingsVsPab: number;
+  readonly savingsVsPabPartsOnly: number;
   readonly isPouring: boolean;
   readonly isShaking: boolean;
   readonly countsByKind: Record<BrickKindId, number>;
@@ -575,7 +579,8 @@ export class LegoTumblerPhysics {
     }
   }
 
-  public getStats(cupPriceUsd: number): SimulationStats {
+  public getStats(pricing: PricingConfig): SimulationStats {
+    const { cupPrice, currency, freeShippingThreshold } = pricing;
     const countsByKind: Record<BrickKindId, number> = {
       "2x4": 0,
       "2x2": 0,
@@ -587,7 +592,7 @@ export class LegoTumblerPhysics {
     let insideCount = 0;
     let overflowCount = 0;
     let brickVolumeCm3 = 0;
-    let pabPartsUsd = 0;
+    let pabParts = 0;
 
     for (const brick of this.bricks) {
       if (brick.insideTumbler) {
@@ -595,7 +600,7 @@ export class LegoTumblerPhysics {
         countsByKind[brick.kind] += 1;
         const spec = BRICK_SPECS[brick.kind];
         brickVolumeCm3 += spec.pitchVolumeCm3;
-        pabPartsUsd += spec.pabUnitPriceUsd;
+        pabParts += getBrickPabPrice(brick.kind, currency);
       } else {
         overflowCount += 1;
       }
@@ -605,21 +610,22 @@ export class LegoTumblerPhysics {
     const packingEfficiencyPct =
       tumblerVolumeCm3 > 0 ? (brickVolumeCm3 / tumblerVolumeCm3) * 100 : 0;
 
-    const costPerBrickUsd = insideCount > 0 ? cupPriceUsd / insideCount : null;
+    const costPerBrick = insideCount > 0 ? cupPrice / insideCount : null;
 
-    let pabServiceFeeUsd = 0;
-    let pabShippingUsd = 0;
-    let pabStandaloneTotalUsd = 0;
+    let pabServiceFee = 0;
+    let pabShipping = 0;
+    let pabStandaloneTotal = 0;
     if (insideCount > 0) {
-      pabServiceFeeUsd =
-        pabPartsUsd < LEGO_COM_PAB_SERVICE_FEE_THRESHOLD_USD ? LEGO_COM_PAB_SERVICE_FEE_USD : 0;
-      pabShippingUsd =
-        pabPartsUsd < LEGO_COM_FREE_SHIPPING_THRESHOLD_USD ? LEGO_COM_SHIPPING_USD : 0;
-      pabStandaloneTotalUsd = pabPartsUsd + pabServiceFeeUsd + pabShippingUsd;
+      pabServiceFee = pabParts < currency.pabServiceFeeThreshold ? currency.pabServiceFee : 0;
+      pabShipping =
+        freeShippingThreshold > 0 && pabParts < freeShippingThreshold
+          ? currency.standardShipping
+          : 0;
+      pabStandaloneTotal = pabParts + pabServiceFee + pabShipping;
     }
 
-    const savingsVsPabUsd = insideCount > 0 ? pabStandaloneTotalUsd - cupPriceUsd : 0;
-    const savingsVsPabPartsOnlyUsd = insideCount > 0 ? pabPartsUsd - cupPriceUsd : 0;
+    const savingsVsPab = insideCount > 0 ? pabStandaloneTotal - cupPrice : 0;
+    const savingsVsPabPartsOnly = insideCount > 0 ? pabParts - cupPrice : 0;
 
     return {
       insideCount,
@@ -628,13 +634,13 @@ export class LegoTumblerPhysics {
       brickVolumeCm3,
       tumblerVolumeCm3,
       packingEfficiencyPct,
-      costPerBrickUsd,
-      pabPartsUsd,
-      pabServiceFeeUsd,
-      pabShippingUsd,
-      pabStandaloneTotalUsd,
-      savingsVsPabUsd,
-      savingsVsPabPartsOnlyUsd,
+      costPerBrick,
+      pabParts,
+      pabServiceFee,
+      pabShipping,
+      pabStandaloneTotal,
+      savingsVsPab,
+      savingsVsPabPartsOnly,
       isPouring: this.pouring,
       isShaking: this.shakeTimer > 0,
       countsByKind,

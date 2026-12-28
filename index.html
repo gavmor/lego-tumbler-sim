@@ -155,10 +155,37 @@
 
           <div class="control-group">
             <div class="group-header">
-              <label for="slider-price">Cup Price</label>
-              <span id="label-price" class="mono-meta">$15.00</span>
+              <label>Currency</label>
+              <span id="label-currency-region" class="mono-meta">Canada · LEGO.com CA</span>
             </div>
-            <input id="slider-price" type="range" min="5" max="40" step="1" value="15" />
+            <div
+              id="currency-buttons"
+              class="segmented five-col"
+              role="group"
+              aria-label="Currency"
+            >
+              <button type="button" data-currency="CAD" class="seg-btn active">CAD</button>
+              <button type="button" data-currency="USD" class="seg-btn">USD</button>
+              <button type="button" data-currency="EUR" class="seg-btn">EUR</button>
+              <button type="button" data-currency="GBP" class="seg-btn">GBP</button>
+              <button type="button" data-currency="AUD" class="seg-btn">AUD</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="group-header">
+              <label for="slider-price">Cup Price</label>
+              <span id="label-price" class="mono-meta">CA$15.00</span>
+            </div>
+            <input id="slider-price" type="range" min="5" max="60" step="1" value="15" />
+          </div>
+
+          <div class="control-group">
+            <div class="group-header">
+              <label for="slider-ship-threshold">Free Ship At</label>
+              <span id="label-ship-threshold" class="mono-meta">CA$35</span>
+            </div>
+            <input id="slider-ship-threshold" type="range" min="0" max="200" step="1" value="35" />
           </div>
 
           <footer class="panel-footer">
@@ -211,9 +238,9 @@
 
           <div class="modal-body">
             <section class="explainer-section">
-              <h3>1. LEGO.com Pick a Brick (PaB) Estimate</h3>
-              <p class="explainer-lead">
-                <strong>PaB</strong> is LEGO.com's official US <strong>Pick a Brick</strong> store
+              <h3 id="explainer-pab-heading">1. LEGO.com CA Pick a Brick (PaB) Estimate</h3>
+              <p id="explainer-pab-lead" class="explainer-lead">
+                <strong>PaB</strong> is LEGO.com CA's official <strong>Pick a Brick</strong> store
                 for individual loose parts, priced per piece plus small-order fees:
               </p>
 
@@ -230,29 +257,27 @@
                 <tfoot>
                   <tr class="receipt-subtotal">
                     <td colspan="3">Parts subtotal</td>
-                    <td id="receipt-parts" class="num">$0.00</td>
+                    <td id="receipt-parts" class="num">CA$0.00</td>
                   </tr>
                   <tr>
                     <td colspan="3">
                       PaB service fee
-                      <span id="receipt-fee-note" class="receipt-note"
-                        >($7 under $14 parts; waived at $14+)</span
-                      >
+                      <span id="receipt-fee-note" class="receipt-note"></span>
                     </td>
-                    <td id="receipt-fee" class="num">$0.00</td>
+                    <td id="receipt-fee" class="num">CA$0.00</td>
                   </tr>
                   <tr>
                     <td colspan="3">
-                      US standard shipping
-                      <span id="receipt-ship-note" class="receipt-note"
-                        >($6.95 under $35 order; free at $35+)</span
-                      >
+                      <span id="receipt-ship-label">Canada standard shipping</span>
+                      <span id="receipt-ship-note" class="receipt-note"></span>
                     </td>
-                    <td id="receipt-ship" class="num">$0.00</td>
+                    <td id="receipt-ship" class="num">CA$0.00</td>
                   </tr>
                   <tr class="receipt-total">
-                    <td colspan="3">Standalone LEGO.com PaB total</td>
-                    <td id="receipt-total" class="num">$0.00</td>
+                    <td colspan="3">
+                      Standalone <span id="receipt-store-label">LEGO.com CA</span> PaB total
+                    </td>
+                    <td id="receipt-total" class="num">CA$0.00</td>
                   </tr>
                 </tfoot>
               </table>
@@ -266,7 +291,9 @@
                   >
                 </div>
                 <div class="verdict-item">
-                  <span class="verdict-label">vs. Parts only (if $35+ free ship)</span>
+                  <span id="verdict-parts-only-label" class="verdict-label"
+                    >vs. Parts only (fees &amp; ship waived)</span
+                  >
                   <strong id="verdict-parts-only" class="verdict-val">—</strong>
                   <span id="verdict-parts-only-sub" class="verdict-sub"
                     >Excludes fee &amp; shipping</span
@@ -274,12 +301,7 @@
                 </div>
               </div>
 
-              <p class="explainer-footnote">
-                Assumed US PaB averages: 2×4 <code>$0.23</code>, 2×2 <code>$0.13</code>, 1×2
-                <code>$0.10</code>, 1×1 <code>$0.07</code>, 2×2 Plate <code>$0.07</code> (varies
-                slightly by color). LEGO Classic bulk boxes average ~<code>$0.07–$0.08/pc</code>;
-                used common bricks on BrickLink can run less before shipping.
-              </p>
+              <p id="explainer-pab-footnote" class="explainer-footnote"></p>
             </section>
 
             <hr class="hairline" />
