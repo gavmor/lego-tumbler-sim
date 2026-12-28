@@ -76,6 +76,12 @@ async function boot(): Promise<void> {
   const btnTrim = getEl<HTMLButtonElement>("btn-trim");
   const btnReset = getEl<HTMLButtonElement>("btn-reset");
 
+  const controlPanel = getEl<HTMLElement>("control-panel");
+  const btnMobilePour = getEl<HTMLButtonElement>("btn-mobile-pour");
+  const btnMobileInstant = getEl<HTMLButtonElement>("btn-mobile-instant");
+  const btnMobileShake = getEl<HTMLButtonElement>("btn-mobile-shake");
+  const btnMobileToggle = getEl<HTMLButtonElement>("btn-mobile-toggle");
+
   const sliderVolume = getEl<HTMLInputElement>("slider-volume");
   const sliderPrice = getEl<HTMLInputElement>("slider-price");
 
@@ -99,10 +105,18 @@ async function boot(): Promise<void> {
   let mode: PackingMode = "pour";
   let cupPriceUsd = 15;
   let explainerOpen = false;
+  let mobileControlsOpen = false;
 
   let tumblerSpec = computeTumblerSpec(volumeOz, shape);
   const physics = await LegoTumblerPhysics.create(tumblerSpec);
   const scene = new LegoTumblerScene(viewport, tumblerSpec);
+
+  function setMobileControlsOpen(open: boolean): void {
+    mobileControlsOpen = open;
+    controlPanel.classList.toggle("mobile-open", open);
+    btnMobileToggle.setAttribute("aria-expanded", String(open));
+    btnMobileToggle.textContent = open ? "Options ▾" : "Options ▴";
+  }
 
   function setExplainerOpen(open: boolean): void {
     explainerOpen = open;
@@ -130,13 +144,16 @@ async function boot(): Promise<void> {
 
     modeNoteEl.textContent = mode === "pour" ? "Rapier3D WASM" : "2D layer circle-packer";
     labelPriceEl.textContent = `$${cupPriceUsd.toFixed(2)}`;
-    statCupPriceEl.textContent = `at $${cupPriceUsd.toFixed(2)} cup`;
+    statCupPriceEl.textContent = `$${cupPriceUsd.toFixed(2)} cup`;
 
     const isStacked = mode === "stacked";
     btnPour.disabled = isStacked;
     btnInstant.disabled = isStacked;
     btnShake.disabled = isStacked;
     btnTrim.disabled = isStacked;
+    btnMobilePour.disabled = isStacked;
+    btnMobileInstant.disabled = isStacked;
+    btnMobileShake.disabled = isStacked;
   }
 
   function renderExplainer(stats: SimulationStats): void {
@@ -264,9 +281,13 @@ async function boot(): Promise<void> {
     if (stats.isPouring) {
       btnPour.textContent = "Pause Pour";
       btnPour.classList.add("pouring");
+      btnMobilePour.textContent = "Pause";
+      btnMobilePour.classList.add("pouring");
     } else {
       btnPour.textContent = "Pour to Rim";
       btnPour.classList.remove("pouring");
+      btnMobilePour.textContent = "Pour";
+      btnMobilePour.classList.remove("pouring");
     }
 
     if (explainerOpen) {
@@ -282,6 +303,21 @@ async function boot(): Promise<void> {
     if (mode === "pour" && autoStartPour) {
       physics.startPour();
     }
+    scene.syncFromPhysics(physics.getBricks(), physics.getTumblerOffset());
+    renderStats(physics.getStats(cupPriceUsd));
+  }
+
+  function togglePour(): void {
+    if (physics.isPouring()) {
+      physics.stopPour();
+    } else {
+      physics.startPour();
+    }
+    renderStats(physics.getStats(cupPriceUsd));
+  }
+
+  function runInstant(): void {
+    physics.runInstantFill();
     scene.syncFromPhysics(physics.getBricks(), physics.getTumblerOffset());
     renderStats(physics.getStats(cupPriceUsd));
   }
@@ -317,23 +353,21 @@ async function boot(): Promise<void> {
     });
   }
 
-  btnPour.addEventListener("click", () => {
-    if (physics.isPouring()) {
-      physics.stopPour();
-    } else {
-      physics.startPour();
-    }
-    renderStats(physics.getStats(cupPriceUsd));
-  });
+  btnPour.addEventListener("click", togglePour);
+  btnMobilePour.addEventListener("click", togglePour);
 
-  btnInstant.addEventListener("click", () => {
-    physics.runInstantFill();
-    scene.syncFromPhysics(physics.getBricks(), physics.getTumblerOffset());
-    renderStats(physics.getStats(cupPriceUsd));
-  });
+  btnInstant.addEventListener("click", runInstant);
+  btnMobileInstant.addEventListener("click", runInstant);
 
   btnShake.addEventListener("click", () => {
     physics.triggerShake();
+  });
+  btnMobileShake.addEventListener("click", () => {
+    physics.triggerShake();
+  });
+
+  btnMobileToggle.addEventListener("click", () => {
+    setMobileControlsOpen(!mobileControlsOpen);
   });
 
   btnTrim.addEventListener("click", () => {

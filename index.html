@@ -18,42 +18,40 @@
     <main class="app-shell">
       <div id="viewport" class="viewport" aria-label="3D LEGO tumbler physics simulation"></div>
 
-      <header class="hud-top-left">
-        <div class="title-block">
-          <div class="title-row">
+      <header class="hud-top">
+        <div class="title-row">
+          <div class="title-meta">
             <h1>LEGO Tumbler Solver</h1>
-            <button
-              id="btn-open-explainer"
-              type="button"
-              class="explain-link"
-              aria-haspopup="dialog"
-              aria-controls="explainer-modal"
-            >
-              How PaB &amp; math work
-            </button>
+            <span id="spec-summary" class="spec-inline">16 oz · 473 cm³</span>
           </div>
-          <p class="subtitle">
-            Real-time 3D rigid-body packing (<span id="spec-summary">16 oz · 473 cm³</span>)
-          </p>
+          <button
+            id="btn-open-explainer"
+            type="button"
+            class="text-link"
+            aria-haspopup="dialog"
+            aria-controls="explainer-modal"
+          >
+            How PaB works
+          </button>
         </div>
 
         <section class="metrics-strip" aria-label="Live packing metrics">
           <div class="metric">
-            <span class="metric-label">Bricks inside</span>
+            <span class="metric-label">Bricks</span>
             <strong id="stat-inside" class="metric-value">0</strong>
-            <span id="stat-overflow" class="metric-sub">Ready to pour</span>
+            <span id="stat-overflow" class="metric-sub">Ready</span>
           </div>
 
           <div class="metric">
-            <span class="metric-label">Packing density</span>
+            <span class="metric-label">Density</span>
             <strong id="stat-density" class="metric-value">0.0%</strong>
             <span id="stat-volume" class="metric-sub">0 / 473 cm³</span>
           </div>
 
           <div class="metric">
-            <span class="metric-label">Cost / brick</span>
+            <span class="metric-label">Per brick</span>
             <strong id="stat-unit-cost" class="metric-value">—</strong>
-            <span id="stat-cup-price" class="metric-sub">at $15.00 cup</span>
+            <span id="stat-cup-price" class="metric-sub">$15.00 cup</span>
           </div>
 
           <button
@@ -62,109 +60,131 @@
             class="metric metric-btn"
             aria-haspopup="dialog"
             aria-controls="explainer-modal"
-            title="Click to see the itemized LEGO.com Pick a Brick receipt and formulas"
+            title="View itemized LEGO.com Pick a Brick receipt and volume formulas"
           >
             <span class="metric-label metric-label-row">
-              <span>vs. LEGO.com PaB</span>
+              <span>vs. PaB</span>
               <span class="explain-cue">Receipt ↗</span>
             </span>
             <strong id="stat-vs-web" class="metric-value">—</strong>
-            <span id="stat-web-detail" class="metric-sub">incl. fees &amp; shipping</span>
+            <span id="stat-web-detail" class="metric-sub">incl. fees &amp; ship</span>
           </button>
         </section>
       </header>
 
       <nav class="camera-bar" aria-label="Camera views">
-        <button id="cam-iso" type="button" class="chip-btn active">3/4 View</button>
+        <button id="cam-iso" type="button" class="chip-btn active">3/4</button>
         <button id="cam-top" type="button" class="chip-btn">Top</button>
         <button id="cam-side" type="button" class="chip-btn">Side</button>
         <span class="camera-hint">Drag to orbit · Scroll to zoom</span>
       </nav>
 
-      <aside class="control-panel" aria-label="Simulation controls">
-        <div class="control-group">
-          <div class="group-header">
-            <label>Brick Type</label>
-            <span id="brick-dims" class="mono-meta">15.8 × 31.8 × 9.6 mm</span>
+      <div class="controls-dock">
+        <aside id="control-panel" class="control-panel" aria-label="Simulation controls">
+          <div class="control-group">
+            <div class="group-header">
+              <label>Brick</label>
+              <span id="brick-dims" class="mono-meta">15.8 × 31.8 × 9.6 mm</span>
+            </div>
+            <div
+              id="preset-buttons"
+              class="segmented five-col"
+              role="group"
+              aria-label="Brick preset"
+            >
+              <button type="button" data-preset="2x4" class="seg-btn active">2×4</button>
+              <button type="button" data-preset="2x2" class="seg-btn">2×2</button>
+              <button type="button" data-preset="1x2" class="seg-btn">1×2</button>
+              <button type="button" data-preset="1x1" class="seg-btn">1×1</button>
+              <button type="button" data-preset="mixed" class="seg-btn">Mix</button>
+            </div>
           </div>
-          <div
-            id="preset-buttons"
-            class="segmented five-col"
-            role="group"
-            aria-label="Brick preset"
+
+          <div class="control-group">
+            <div class="group-header">
+              <label>Method</label>
+              <span id="mode-note" class="mono-meta">Rapier3D WASM</span>
+            </div>
+            <div
+              id="mode-buttons"
+              class="segmented two-col"
+              role="group"
+              aria-label="Packing method"
+            >
+              <button type="button" data-mode="pour" class="seg-btn active">Pour (Physics)</button>
+              <button type="button" data-mode="stacked" class="seg-btn">Stacked</button>
+            </div>
+          </div>
+
+          <div class="control-group actions-group">
+            <button id="btn-pour" type="button" class="btn-primary">Pour to Rim</button>
+            <div class="action-grid">
+              <button id="btn-instant" type="button" class="btn-secondary">Instant Fill</button>
+              <button id="btn-shake" type="button" class="btn-secondary">Shake Cup</button>
+              <button id="btn-trim" type="button" class="btn-secondary">Trim Rim</button>
+              <button id="btn-reset" type="button" class="btn-secondary">Reset</button>
+            </div>
+          </div>
+
+          <hr class="hairline" />
+
+          <div class="control-group">
+            <div class="group-header">
+              <label for="slider-volume">Volume</label>
+              <span id="label-volume" class="mono-meta">16 oz (473 cm³)</span>
+            </div>
+            <input id="slider-volume" type="range" min="8" max="32" step="1" value="16" />
+          </div>
+
+          <div class="control-group">
+            <div class="group-header">
+              <label>Shape</label>
+              <span id="label-dims" class="mono-meta">Ø6.3–8.5 × 11.0 cm</span>
+            </div>
+            <div
+              id="shape-buttons"
+              class="segmented three-col"
+              role="group"
+              aria-label="Tumbler shape"
+            >
+              <button type="button" data-shape="pint" class="seg-btn active">Pint</button>
+              <button type="button" data-shape="straight" class="seg-btn">Straight</button>
+              <button type="button" data-shape="rocks" class="seg-btn">Wide</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="group-header">
+              <label for="slider-price">Cup Price</label>
+              <span id="label-price" class="mono-meta">$15.00</span>
+            </div>
+            <input id="slider-price" type="range" min="5" max="40" step="1" value="15" />
+          </div>
+
+          <footer class="panel-footer">
+            <span>Rapier3D · Three.js</span>
+            <span class="kbd-hints"
+              ><kbd>Space</kbd> Pour · <kbd>S</kbd> Shake · <kbd>R</kbd> Reset ·
+              <kbd>?</kbd> Math</span
+            >
+          </footer>
+        </aside>
+
+        <div class="mobile-bar" role="toolbar" aria-label="Quick actions">
+          <button id="btn-mobile-pour" type="button" class="btn-primary mobile-pour">Pour</button>
+          <button id="btn-mobile-instant" type="button" class="btn-secondary">Instant</button>
+          <button id="btn-mobile-shake" type="button" class="btn-secondary">Shake</button>
+          <button
+            id="btn-mobile-toggle"
+            type="button"
+            class="btn-secondary mobile-toggle"
+            aria-expanded="false"
+            aria-controls="control-panel"
           >
-            <button type="button" data-preset="2x4" class="seg-btn active">2×4</button>
-            <button type="button" data-preset="2x2" class="seg-btn">2×2</button>
-            <button type="button" data-preset="1x2" class="seg-btn">1×2</button>
-            <button type="button" data-preset="1x1" class="seg-btn">1×1</button>
-            <button type="button" data-preset="mixed" class="seg-btn">Mix</button>
-          </div>
+            Options ▴
+          </button>
         </div>
-
-        <div class="control-group">
-          <div class="group-header">
-            <label>Packing Method</label>
-            <span id="mode-note" class="mono-meta">Rapier3D WASM</span>
-          </div>
-          <div id="mode-buttons" class="segmented two-col" role="group" aria-label="Packing method">
-            <button type="button" data-mode="pour" class="seg-btn active">Pour (Physics)</button>
-            <button type="button" data-mode="stacked" class="seg-btn">Neatly Stacked</button>
-          </div>
-        </div>
-
-        <div class="control-group actions-group">
-          <button id="btn-pour" type="button" class="btn-primary">Pour to Rim</button>
-          <div class="action-grid">
-            <button id="btn-instant" type="button" class="btn-secondary">Instant Fill</button>
-            <button id="btn-shake" type="button" class="btn-secondary">Shake Cup</button>
-            <button id="btn-trim" type="button" class="btn-secondary">Trim Rim</button>
-            <button id="btn-reset" type="button" class="btn-secondary">Reset</button>
-          </div>
-        </div>
-
-        <div class="divider"></div>
-
-        <div class="control-group">
-          <div class="group-header">
-            <label for="slider-volume">Tumbler Volume</label>
-            <span id="label-volume" class="mono-meta">16 oz (473 cm³)</span>
-          </div>
-          <input id="slider-volume" type="range" min="8" max="32" step="1" value="16" />
-        </div>
-
-        <div class="control-group">
-          <div class="group-header">
-            <label>Tumbler Shape</label>
-            <span id="label-dims" class="mono-meta">Ø6.3–8.5 × 11.0 cm</span>
-          </div>
-          <div
-            id="shape-buttons"
-            class="segmented three-col"
-            role="group"
-            aria-label="Tumbler shape"
-          >
-            <button type="button" data-shape="pint" class="seg-btn active">Pint Taper</button>
-            <button type="button" data-shape="straight" class="seg-btn">Straight</button>
-            <button type="button" data-shape="rocks" class="seg-btn">Wide</button>
-          </div>
-        </div>
-
-        <div class="control-group">
-          <div class="group-header">
-            <label for="slider-price">Cup Price</label>
-            <span id="label-price" class="mono-meta">$15.00</span>
-          </div>
-          <input id="slider-price" type="range" min="5" max="40" step="1" value="15" />
-        </div>
-
-        <footer class="panel-footer">
-          <span>FOSS: Rapier3D (Apache-2.0) · Three.js (MIT)</span>
-          <span class="kbd-hints"
-            ><kbd>Space</kbd> Pour · <kbd>S</kbd> Shake · <kbd>R</kbd> Reset ·
-            <kbd>?</kbd> Math</span
-          >
-        </footer>
-      </aside>
+      </div>
 
       <div id="explainer-backdrop" class="modal-backdrop" hidden>
         <section
@@ -176,10 +196,8 @@
         >
           <header class="modal-header">
             <div>
-              <h2 id="explainer-title">How PaB &amp; Packing Math Are Calculated</h2>
-              <p class="modal-subtitle">
-                Live breakdown for the bricks currently settled inside your tumbler
-              </p>
+              <h2 id="explainer-title">How PaB &amp; Packing Math Work</h2>
+              <p class="modal-subtitle">Live receipt for bricks settled inside your tumbler</p>
             </div>
             <button
               id="btn-close-explainer"
@@ -195,86 +213,82 @@
             <section class="explainer-section">
               <h3>1. LEGO.com Pick a Brick (PaB) Estimate</h3>
               <p class="explainer-lead">
-                <strong>PaB</strong> stands for LEGO.com's official
-                <strong>Pick a Brick</strong> store (US pricing), where loose individual parts are
-                sold per piece plus small-order fees:
+                <strong>PaB</strong> is LEGO.com's official US <strong>Pick a Brick</strong> store
+                for individual loose parts, priced per piece plus small-order fees:
               </p>
 
-              <div class="receipt-box">
-                <table class="receipt-table" aria-label="Itemized Pick a Brick cost breakdown">
-                  <thead>
-                    <tr>
-                      <th>Element</th>
-                      <th class="num">Qty</th>
-                      <th class="num">Est. PaB ea.</th>
-                      <th class="num">Subtotal</th>
-                    </tr>
-                  </thead>
-                  <tbody id="receipt-rows"></tbody>
-                  <tfoot>
-                    <tr class="receipt-subtotal">
-                      <td colspan="3">Parts subtotal</td>
-                      <td id="receipt-parts" class="num">$0.00</td>
-                    </tr>
-                    <tr>
-                      <td colspan="3">
-                        PaB service fee
-                        <span id="receipt-fee-note" class="receipt-note"
-                          >($7.00 under $14 parts; waived at $14+)</span
-                        >
-                      </td>
-                      <td id="receipt-fee" class="num">$0.00</td>
-                    </tr>
-                    <tr>
-                      <td colspan="3">
-                        US standard shipping
-                        <span id="receipt-ship-note" class="receipt-note"
-                          >($6.95 under $35 order; free at $35+)</span
-                        >
-                      </td>
-                      <td id="receipt-ship" class="num">$0.00</td>
-                    </tr>
-                    <tr class="receipt-total">
-                      <td colspan="3">Standalone LEGO.com PaB total</td>
-                      <td id="receipt-total" class="num">$0.00</td>
-                    </tr>
-                  </tfoot>
-                </table>
+              <table class="receipt-table" aria-label="Itemized Pick a Brick cost breakdown">
+                <thead>
+                  <tr>
+                    <th>Element</th>
+                    <th class="num">Qty</th>
+                    <th class="num">PaB ea.</th>
+                    <th class="num">Sum</th>
+                  </tr>
+                </thead>
+                <tbody id="receipt-rows"></tbody>
+                <tfoot>
+                  <tr class="receipt-subtotal">
+                    <td colspan="3">Parts subtotal</td>
+                    <td id="receipt-parts" class="num">$0.00</td>
+                  </tr>
+                  <tr>
+                    <td colspan="3">
+                      PaB service fee
+                      <span id="receipt-fee-note" class="receipt-note"
+                        >($7 under $14 parts; waived at $14+)</span
+                      >
+                    </td>
+                    <td id="receipt-fee" class="num">$0.00</td>
+                  </tr>
+                  <tr>
+                    <td colspan="3">
+                      US standard shipping
+                      <span id="receipt-ship-note" class="receipt-note"
+                        >($6.95 under $35 order; free at $35+)</span
+                      >
+                    </td>
+                    <td id="receipt-ship" class="num">$0.00</td>
+                  </tr>
+                  <tr class="receipt-total">
+                    <td colspan="3">Standalone LEGO.com PaB total</td>
+                    <td id="receipt-total" class="num">$0.00</td>
+                  </tr>
+                </tfoot>
+              </table>
 
-                <div class="verdict-grid">
-                  <div class="verdict-item">
-                    <span class="verdict-label">vs. Standalone LEGO.com order</span>
-                    <strong id="verdict-standalone" class="verdict-val">—</strong>
-                    <span id="verdict-standalone-sub" class="verdict-sub"
-                      >Includes fees + shipping</span
-                    >
-                  </div>
-                  <div class="verdict-item">
-                    <span class="verdict-label"
-                      >vs. Parts only (if already hitting $35+ free ship)</span
-                    >
-                    <strong id="verdict-parts-only" class="verdict-val">—</strong>
-                    <span id="verdict-parts-only-sub" class="verdict-sub"
-                      >Excludes service fee &amp; shipping</span
-                    >
-                  </div>
+              <div class="verdict-grid">
+                <div class="verdict-item">
+                  <span class="verdict-label">vs. Standalone LEGO.com order</span>
+                  <strong id="verdict-standalone" class="verdict-val">—</strong>
+                  <span id="verdict-standalone-sub" class="verdict-sub"
+                    >Includes fees + shipping</span
+                  >
+                </div>
+                <div class="verdict-item">
+                  <span class="verdict-label">vs. Parts only (if $35+ free ship)</span>
+                  <strong id="verdict-parts-only" class="verdict-val">—</strong>
+                  <span id="verdict-parts-only-sub" class="verdict-sub"
+                    >Excludes fee &amp; shipping</span
+                  >
                 </div>
               </div>
 
               <p class="explainer-footnote">
-                Assumed US Pick a Brick averages: 2×4 <code>$0.23</code>, 2×2 <code>$0.13</code>,
-                1×2 <code>$0.10</code>, 1×1 <code>$0.07</code>, 2×2 Plate <code>$0.07</code>
-                (actual LEGO.com prices vary slightly by color). For reference, LEGO Classic bulk
-                boxes run ~<code>$0.07–$0.08/pc</code>, and used common bricks on BrickLink can cost
-                less before shipping.
+                Assumed US PaB averages: 2×4 <code>$0.23</code>, 2×2 <code>$0.13</code>, 1×2
+                <code>$0.10</code>, 1×1 <code>$0.07</code>, 2×2 Plate <code>$0.07</code> (varies
+                slightly by color). LEGO Classic bulk boxes average ~<code>$0.07–$0.08/pc</code>;
+                used common bricks on BrickLink can run less before shipping.
               </p>
             </section>
+
+            <hr class="hairline" />
 
             <section class="explainer-section">
               <h3>2. Tumbler Volume &amp; Packing Density</h3>
               <div class="formula-list">
                 <div class="formula-row">
-                  <span class="formula-label">Exact inner frustum volume</span>
+                  <span class="formula-label">Inner frustum volume</span>
                   <code id="math-frustum" class="formula-code">V = (π·h/3)·(r₀² + r₀r₁ + r₁²)</code>
                 </div>
                 <div class="formula-row">
@@ -285,12 +299,12 @@
                 </div>
               </div>
               <p class="explainer-footnote">
-                Each brick's volume uses its interlocked pitch envelope (<code
+                Each brick uses its interlocked pitch volume (<code
                   >studsX × 8 mm × studsZ × 8 mm × 9.6 mm</code
-                >, or <code>3.2 mm</code> for plates—studs nest when stacked). The Rapier3D physics
-                world runs at <code>1 unit = 1 cm</code> with a 24-stave tapered glass collider,
-                compound brick+stud colliders, and CCD. A brick counts as <em>inside</em> only when
-                its body sits within the cavity below the rim line.
+                >, or <code>3.2 mm</code> for plates—studs nest when stacked). Rapier3D runs at
+                <code>1 unit = 1 cm</code> with a 24-stave glass collider, compound brick+stud
+                colliders, and CCD; bricks count as <em>inside</em> when resting within the cavity
+                below the rim.
               </p>
             </section>
           </div>

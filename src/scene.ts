@@ -64,7 +64,7 @@ export class LegoTumblerScene {
     roomEnv.dispose();
 
     const aspect = (container.clientWidth || 800) / Math.max(1, container.clientHeight || 600);
-    this.camera = new THREE.PerspectiveCamera(35, aspect, 0.2, 200);
+    this.camera = new THREE.PerspectiveCamera(computeFovForAspect(aspect), aspect, 0.2, 200);
     this.camera.position.set(18.5, 16.5, 22.5);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -73,7 +73,7 @@ export class LegoTumblerScene {
     this.controls.minDistance = 8;
     this.controls.maxDistance = 58;
     this.controls.maxPolarAngle = Math.PI * 0.495;
-    this.controls.target.set(0, initialSpec.heightCm * 0.58, 0);
+    this.controls.target.set(0, initialSpec.heightCm * 0.56, 0);
     this.controls.update();
 
     this.setupLightsAndStage();
@@ -308,7 +308,9 @@ export class LegoTumblerScene {
   private handleResize(): void {
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
-    this.camera.aspect = w / h;
+    const aspect = w / h;
+    this.camera.aspect = aspect;
+    this.camera.fov = computeFovForAspect(aspect);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
   }
@@ -320,4 +322,15 @@ export class LegoTumblerScene {
     this.pmrem.dispose();
     this.renderer.dispose();
   }
+}
+
+function computeFovForAspect(aspect: number): number {
+  if (aspect >= 0.95) {
+    return 35;
+  }
+  // Keep horizontal framing comfortable on narrow mobile screens
+  const minHorizontalFovRad = (34 * Math.PI) / 180;
+  const vFovRad = 2 * Math.atan(Math.tan(minHorizontalFovRad / 2) / Math.max(0.35, aspect));
+  const vFovDeg = (vFovRad * 180) / Math.PI;
+  return Math.max(35, Math.min(58, vFovDeg));
 }
