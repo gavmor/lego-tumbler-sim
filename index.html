@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LEGO Tumbler Packing Solver — 3D Rapier Physics Simulator</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='11' width='26' height='16' rx='2' fill='%23c91a09'/%3E%3Crect x='7' y='6' width='7' height='5' rx='1' fill='%23c91a09'/%3E%3Crect x='18' y='6' width='7' height='5' rx='1' fill='%23c91a09'/%3E%3C/svg%3E"
+    />
+    <meta
+      name="description"
+      content="Interactive 3D browser-based rigid-body physics simulator calculating how many LEGO bricks fit into a 16 oz tumbler and comparing cost per brick against LEGO.com Pick a Brick."
+    />
+  </head>
+  <body>
+    <main class="app-shell">
+      <div id="viewport" class="viewport" aria-label="3D LEGO tumbler physics simulation"></div>
+
+      <header class="hud-top-left">
+        <div class="title-block">
+          <h1>LEGO Tumbler Solver</h1>
+          <p class="subtitle">
+            Real-time 3D rigid-body packing (<span id="spec-summary">16 oz · 473 cm³</span>)
+          </p>
+        </div>
+
+        <section class="metrics-strip" aria-label="Live packing metrics">
+          <div class="metric">
+            <span class="metric-label">Bricks inside</span>
+            <strong id="stat-inside" class="metric-value">0</strong>
+            <span id="stat-overflow" class="metric-sub">Ready to pour</span>
+          </div>
+
+          <div class="metric">
+            <span class="metric-label">Packing density</span>
+            <strong id="stat-density" class="metric-value">0.0%</strong>
+            <span id="stat-volume" class="metric-sub">0 / 473 cm³</span>
+          </div>
+
+          <div class="metric">
+            <span class="metric-label">Cost / brick</span>
+            <strong id="stat-unit-cost" class="metric-value">—</strong>
+            <span id="stat-cup-price" class="metric-sub">at $15.00 cup</span>
+          </div>
+
+          <div class="metric">
+            <span class="metric-label">vs. LEGO.com PaB</span>
+            <strong id="stat-vs-web" class="metric-value">—</strong>
+            <span id="stat-web-detail" class="metric-sub">incl. fees &amp; shipping</span>
+          </div>
+        </section>
+      </header>
+
+      <nav class="camera-bar" aria-label="Camera views">
+        <button id="cam-iso" type="button" class="chip-btn active">3/4 View</button>
+        <button id="cam-top" type="button" class="chip-btn">Top</button>
+        <button id="cam-side" type="button" class="chip-btn">Side</button>
+        <span class="camera-hint">Drag to orbit · Scroll to zoom</span>
+      </nav>
+
+      <aside class="control-panel" aria-label="Simulation controls">
+        <div class="control-group">
+          <div class="group-header">
+            <label>Brick Type</label>
+            <span id="brick-dims" class="mono-meta">15.8 × 31.8 × 9.6 mm</span>
+          </div>
+          <div
+            id="preset-buttons"
+            class="segmented five-col"
+            role="group"
+            aria-label="Brick preset"
+          >
+            <button type="button" data-preset="2x4" class="seg-btn active">2×4</button>
+            <button type="button" data-preset="2x2" class="seg-btn">2×2</button>
+            <button type="button" data-preset="1x2" class="seg-btn">1×2</button>
+            <button type="button" data-preset="1x1" class="seg-btn">1×1</button>
+            <button type="button" data-preset="mixed" class="seg-btn">Mix</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="group-header">
+            <label>Packing Method</label>
+            <span id="mode-note" class="mono-meta">Rapier3D WASM</span>
+          </div>
+          <div id="mode-buttons" class="segmented two-col" role="group" aria-label="Packing method">
+            <button type="button" data-mode="pour" class="seg-btn active">Pour (Physics)</button>
+            <button type="button" data-mode="stacked" class="seg-btn">Neatly Stacked</button>
+          </div>
+        </div>
+
+        <div class="control-group actions-group">
+          <button id="btn-pour" type="button" class="btn-primary">Pour to Rim</button>
+          <div class="action-grid">
+            <button id="btn-instant" type="button" class="btn-secondary">Instant Fill</button>
+            <button id="btn-shake" type="button" class="btn-secondary">Shake Cup</button>
+            <button id="btn-trim" type="button" class="btn-secondary">Trim Rim</button>
+            <button id="btn-reset" type="button" class="btn-secondary">Reset</button>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="control-group">
+          <div class="group-header">
+            <label for="slider-volume">Tumbler Volume</label>
+            <span id="label-volume" class="mono-meta">16 oz (473 cm³)</span>
+          </div>
+          <input id="slider-volume" type="range" min="8" max="32" step="1" value="16" />
+        </div>
+
+        <div class="control-group">
+          <div class="group-header">
+            <label>Tumbler Shape</label>
+            <span id="label-dims" class="mono-meta">Ø6.3–8.5 × 11.0 cm</span>
+          </div>
+          <div
+            id="shape-buttons"
+            class="segmented three-col"
+            role="group"
+            aria-label="Tumbler shape"
+          >
+            <button type="button" data-shape="pint" class="seg-btn active">Pint Taper</button>
+            <button type="button" data-shape="straight" class="seg-btn">Straight</button>
+            <button type="button" data-shape="rocks" class="seg-btn">Wide</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="group-header">
+            <label for="slider-price">Cup Price</label>
+            <span id="label-price" class="mono-meta">$15.00</span>
+          </div>
+          <input id="slider-price" type="range" min="5" max="40" step="1" value="15" />
+        </div>
+
+        <footer class="panel-footer">
+          <span>FOSS: Rapier3D (Apache-2.0) · Three.js (MIT)</span>
+          <span class="kbd-hints"
+            ><kbd>Space</kbd> Pour · <kbd>S</kbd> Shake · <kbd>R</kbd> Reset</span
+          >
+        </footer>
+      </aside>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
