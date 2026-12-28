@@ -63,6 +63,7 @@ async function boot(): Promise<void> {
   const btnExplainPab = getEl<HTMLButtonElement>("btn-explain-pab");
   const btnCloseExplainer = getEl<HTMLButtonElement>("btn-close-explainer");
   const explainerBackdrop = getEl<HTMLDivElement>("explainer-backdrop");
+  const explainerSubtitleEl = getEl<HTMLParagraphElement>("explainer-subtitle");
   const explainerPabHeadingEl = getEl<HTMLHeadingElement>("explainer-pab-heading");
   const explainerPabLeadEl = getEl<HTMLParagraphElement>("explainer-pab-lead");
   const receiptRowsEl = getEl<HTMLTableSectionElement>("receipt-rows");
@@ -87,6 +88,7 @@ async function boot(): Promise<void> {
   const labelVolumeEl = getEl<HTMLSpanElement>("label-volume");
   const labelDimsEl = getEl<HTMLSpanElement>("label-dims");
   const labelCurrencyRegionEl = getEl<HTMLSpanElement>("label-currency-region");
+  const labelCupsTotalEl = getEl<HTMLSpanElement>("label-cups-total");
   const labelPriceEl = getEl<HTMLSpanElement>("label-price");
   const labelShipThresholdEl = getEl<HTMLSpanElement>("label-ship-threshold");
 
@@ -95,6 +97,9 @@ async function boot(): Promise<void> {
   const btnShake = getEl<HTMLButtonElement>("btn-shake");
   const btnTrim = getEl<HTMLButtonElement>("btn-trim");
   const btnReset = getEl<HTMLButtonElement>("btn-reset");
+  const btnCupsDec = getEl<HTMLButtonElement>("btn-cups-dec");
+  const btnCupsInc = getEl<HTMLButtonElement>("btn-cups-inc");
+  const inputCups = getEl<HTMLInputElement>("input-cups");
 
   const controlPanel = getEl<HTMLElement>("control-panel");
   const btnMobilePour = getEl<HTMLButtonElement>("btn-mobile-pour");
@@ -129,6 +134,7 @@ async function boot(): Promise<void> {
   let mode: PackingMode = "pour";
   let currencyCode: CurrencyCode = detectDefaultCurrency();
   let currency: CurrencyConfig = CURRENCIES[currencyCode];
+  let cupCount = 1;
   let cupPrice = 15;
   let freeShippingThreshold = currency.defaultFreeShippingThreshold;
   let explainerOpen = false;
@@ -138,6 +144,7 @@ async function boot(): Promise<void> {
     btn.classList.toggle("active", btn.dataset.currency === currencyCode);
   }
   sliderShipThreshold.value = String(freeShippingThreshold);
+  inputCups.value = String(cupCount);
 
   let tumblerSpec = computeTumblerSpec(volumeOz, shape);
   const physics = await LegoTumblerPhysics.create(tumblerSpec);
@@ -146,9 +153,20 @@ async function boot(): Promise<void> {
   function getPricing(): PricingConfig {
     return {
       cupPrice,
+      cupCount,
       currency,
       freeShippingThreshold,
     };
+  }
+
+  function setCupCount(next: number, syncInput = true): void {
+    const sanitized = Number.isFinite(next) ? Math.max(1, Math.floor(next)) : 1;
+    cupCount = sanitized;
+    if (syncInput) {
+      inputCups.value = String(cupCount);
+    }
+    updateSpecLabels();
+    renderStats(physics.getStats(getPricing()));
   }
 
   function setMobileControlsOpen(open: boolean): void {
@@ -168,7 +186,11 @@ async function boot(): Promise<void> {
 
   function updateSpecLabels(): void {
     const volRounded = Math.round(tumblerSpec.volumeCm3);
-    specSummaryEl.textContent = `${volumeOz} oz · ${volRounded} cm³`;
+    const totalVolRounded = Math.round(tumblerSpec.volumeCm3 * cupCount);
+    specSummaryEl.textContent =
+      cupCount === 1
+        ? `${volumeOz} oz · ${volRounded} cm³`
+        : `${cupCount.toLocaleString()} × ${volumeOz} oz · ${totalVolRounded.toLocaleString()} cm³`;
     labelVolumeEl.textContent = `${volumeOz} oz (${volRounded} cm³)`;
     const d0 = (tumblerSpec.bottomRadiusCm * 2).toFixed(1);
     const d1 = (tumblerSpec.topRadiusCm * 2).toFixed(1);
@@ -182,14 +204,20 @@ async function boot(): Promise<void> {
       brickDimsEl.textContent = `${(b.widthCm * 10).toFixed(1)} × ${(b.lengthCm * 10).toFixed(1)} × ${(b.heightCm * 10).toFixed(1)} mm`;
     }
 
+    const totalCupCost = cupPrice * cupCount;
     modeNoteEl.textContent = mode === "pour" ? "Rapier3D WASM" : "2D layer circle-packer";
     labelCurrencyRegionEl.textContent = `${currency.regionName} · ${currency.storeLabel}`;
-    labelPriceEl.textContent = formatMoney(cupPrice, currency);
+    labelCupsTotalEl.textContent = `${cupCount.toLocaleString()} × ${formatMoney(cupPrice, currency, 0)} = ${formatMoney(totalCupCost, currency)}`;
+    labelPriceEl.textContent = `${formatMoney(cupPrice, currency)} / cup`;
     labelShipThresholdEl.textContent =
       freeShippingThreshold === 0
         ? `Free (${formatMoney(0, currency, 0)})`
         : formatMoney(freeShippingThreshold, currency, 0);
-    statCupPriceEl.textContent = `${formatMoney(cupPrice, currency)} cup`;
+    statCupPriceEl.textContent =
+      cupCount === 1
+        ? `${formatMoney(cupPrice, currency)} cup`
+        : `${formatMoney(totalCupCost, currency)} (${cupCount.toLocaleString()} cups)`;
+    btnCupsDec.disabled = cupCount <= 1;
 
     const isStacked = mode === "stacked";
     btnPour.disabled = isStacked;
@@ -202,6 +230,10 @@ async function boot(): Promise<void> {
   }
 
   function renderExplainer(stats: SimulationStats): void {
+    explainerSubtitleEl.textContent =
+      stats.cupCount === 1
+        ? "Live receipt for bricks settled inside your tumbler"
+        : `Live combined order receipt for ${stats.cupCount.toLocaleString()} × ${volumeOz} oz tumblers`;
     explainerPabHeadingEl.textContent = `1. ${currency.storeLabel} Pick a Brick (PaB) Estimate (${currency.code})`;
     explainerPabLeadEl.textContent = "";
     const strongPab = document.createElement("strong");
@@ -225,16 +257,17 @@ async function boot(): Promise<void> {
       const qty = stats.countsByKind[kind];
       if (qty <= 0) continue;
       hasRows = true;
+      const qtyPerCup = stats.countsByKindPerCup[kind];
       const spec = BRICK_SPECS[kind];
       const unitPrice = getBrickPabPrice(kind, currency);
       const lineTotal = qty * unitPrice;
 
       const tr = document.createElement("tr");
       const tdName = document.createElement("td");
-      tdName.textContent = spec.label;
+      tdName.textContent = stats.cupCount > 1 ? `${spec.label} (${qtyPerCup}/cup)` : spec.label;
       const tdQty = document.createElement("td");
       tdQty.className = "num";
-      tdQty.textContent = String(qty);
+      tdQty.textContent = qty.toLocaleString();
       const tdUnit = document.createElement("td");
       tdUnit.className = "num";
       tdUnit.textContent = formatMoney(unitPrice, currency);
@@ -288,15 +321,20 @@ async function boot(): Promise<void> {
     verdictStandaloneEl.classList.remove("positive", "negative");
     verdictPartsOnlyEl.classList.remove("positive", "negative");
     if (stats.insideCount > 0) {
+      const cupCostLabel =
+        stats.cupCount === 1
+          ? `${formatMoney(stats.totalCupCost, currency)} cup`
+          : `${formatMoney(stats.totalCupCost, currency)} (${stats.cupCount.toLocaleString()} cups)`;
+
       const standalone = formatSavings(stats.savingsVsPab, currency);
       verdictStandaloneEl.textContent = standalone.text;
       if (standalone.tone !== "neutral") verdictStandaloneEl.classList.add(standalone.tone);
-      verdictStandaloneSubEl.textContent = `${formatMoney(cupPrice, currency)} cup vs. ${formatMoney(stats.pabStandaloneTotal, currency)} shipped`;
+      verdictStandaloneSubEl.textContent = `${cupCostLabel} vs. ${formatMoney(stats.pabStandaloneTotal, currency)} shipped`;
 
       const partsOnly = formatSavings(stats.savingsVsPabPartsOnly, currency);
       verdictPartsOnlyEl.textContent = partsOnly.text;
       if (partsOnly.tone !== "neutral") verdictPartsOnlyEl.classList.add(partsOnly.tone);
-      verdictPartsOnlySubEl.textContent = `${formatMoney(cupPrice, currency)} cup vs. ${formatMoney(stats.pabParts, currency)} parts only`;
+      verdictPartsOnlySubEl.textContent = `${cupCostLabel} vs. ${formatMoney(stats.pabParts, currency)} parts only`;
     } else {
       verdictStandaloneEl.textContent = "—";
       verdictStandaloneSubEl.textContent = "Includes fees + shipping";
@@ -328,14 +366,25 @@ async function boot(): Promise<void> {
     const r0 = tumblerSpec.bottomRadiusCm.toFixed(2);
     const r1 = tumblerSpec.topRadiusCm.toFixed(2);
     const h = tumblerSpec.heightCm.toFixed(2);
-    mathFrustumEl.textContent = `${volumeOz} fl oz × ${FL_OZ_TO_CM3.toFixed(3)} = ${tumblerSpec.volumeCm3.toFixed(1)} cm³  |  r₀=${r0} cm, r₁=${r1} cm, h=${h} cm`;
-    mathDensityEl.textContent = `${stats.brickVolumeCm3.toFixed(1)} cm³ ÷ ${stats.tumblerVolumeCm3.toFixed(1)} cm³ = ${stats.packingEfficiencyPct.toFixed(1)}% (${stats.insideCount} bricks inside)`;
+    mathFrustumEl.textContent =
+      stats.cupCount === 1
+        ? `${volumeOz} fl oz × ${FL_OZ_TO_CM3.toFixed(3)} = ${tumblerSpec.volumeCm3.toFixed(1)} cm³  |  r₀=${r0} cm, r₁=${r1} cm, h=${h} cm`
+        : `${stats.cupCount.toLocaleString()} × ${tumblerSpec.volumeCm3.toFixed(1)} cm³ = ${stats.tumblerVolumeCm3.toFixed(1)} cm³  |  per cup: r₀=${r0}, r₁=${r1}, h=${h} cm`;
+    mathDensityEl.textContent =
+      stats.cupCount === 1
+        ? `${stats.brickVolumeCm3.toFixed(1)} cm³ ÷ ${stats.tumblerVolumeCm3.toFixed(1)} cm³ = ${stats.packingEfficiencyPct.toFixed(1)}% (${stats.insideCount} bricks inside)`
+        : `${stats.brickVolumeCm3.toFixed(1)} cm³ ÷ ${stats.tumblerVolumeCm3.toFixed(1)} cm³ = ${stats.packingEfficiencyPct.toFixed(1)}% (${stats.insidePerCup}/cup × ${stats.cupCount.toLocaleString()} = ${stats.insideCount.toLocaleString()} bricks)`;
   }
 
   function renderStats(stats: SimulationStats): void {
-    statInsideEl.textContent = String(stats.insideCount);
+    statInsideEl.textContent = stats.insideCount.toLocaleString();
 
-    if (mode === "stacked") {
+    if (stats.cupCount > 1 && stats.insideCount > 0 && !stats.isPouring && !stats.isShaking) {
+      statOverflowEl.textContent =
+        stats.overflowCount > 0
+          ? `${stats.insidePerCup}/cup · +${stats.overflowCount} rim`
+          : `${stats.insidePerCup}/cup × ${stats.cupCount.toLocaleString()} cups`;
+    } else if (mode === "stacked") {
       statOverflowEl.textContent =
         preset === "mixed" ? "Stacked 2×2 upper bound" : "Neatly interlocked";
     } else if (stats.isPouring) {
@@ -351,7 +400,7 @@ async function boot(): Promise<void> {
     }
 
     statDensityEl.textContent = `${stats.packingEfficiencyPct.toFixed(1)}%`;
-    statVolumeEl.textContent = `${Math.round(stats.brickVolumeCm3)} / ${Math.round(stats.tumblerVolumeCm3)} cm³`;
+    statVolumeEl.textContent = `${Math.round(stats.brickVolumeCm3).toLocaleString()} / ${Math.round(stats.tumblerVolumeCm3).toLocaleString()} cm³`;
 
     if (stats.costPerBrick !== null) {
       statUnitCostEl.textContent = formatMoney(stats.costPerBrick, currency);
@@ -457,6 +506,30 @@ async function boot(): Promise<void> {
       renderStats(physics.getStats(getPricing()));
     });
   }
+
+  btnCupsDec.addEventListener("click", () => {
+    setCupCount(cupCount - 1);
+  });
+
+  btnCupsInc.addEventListener("click", () => {
+    setCupCount(cupCount + 1);
+  });
+
+  inputCups.addEventListener("input", () => {
+    const parsed = Number.parseInt(inputCups.value, 10);
+    if (Number.isFinite(parsed) && parsed >= 1) {
+      setCupCount(parsed, false);
+    }
+  });
+
+  inputCups.addEventListener("change", () => {
+    const parsed = Number.parseInt(inputCups.value, 10);
+    setCupCount(Number.isFinite(parsed) && parsed >= 1 ? parsed : cupCount, true);
+  });
+
+  inputCups.addEventListener("blur", () => {
+    inputCups.value = String(cupCount);
+  });
 
   btnPour.addEventListener("click", togglePour);
   btnMobilePour.addEventListener("click", togglePour);

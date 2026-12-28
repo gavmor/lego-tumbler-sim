@@ -174,8 +174,44 @@
 
           <div class="control-group">
             <div class="group-header">
+              <label for="input-cups">Cups</label>
+              <span id="label-cups-total" class="mono-meta">1 × CA$15 = CA$15.00</span>
+            </div>
+            <div class="stepper" role="group" aria-label="Number of cups">
+              <button
+                id="btn-cups-dec"
+                type="button"
+                class="stepper-btn"
+                aria-label="Decrease cups"
+                disabled
+              >
+                −
+              </button>
+              <input
+                id="input-cups"
+                type="number"
+                class="stepper-input"
+                min="1"
+                step="1"
+                value="1"
+                inputmode="numeric"
+                aria-label="Number of cups"
+              />
+              <button
+                id="btn-cups-inc"
+                type="button"
+                class="stepper-btn"
+                aria-label="Increase cups"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="group-header">
               <label for="slider-price">Cup Price</label>
-              <span id="label-price" class="mono-meta">CA$15.00</span>
+              <span id="label-price" class="mono-meta">CA$15.00 / cup</span>
             </div>
             <input id="slider-price" type="range" min="5" max="60" step="1" value="15" />
           </div>
@@ -224,7 +260,9 @@
           <header class="modal-header">
             <div>
               <h2 id="explainer-title">How PaB &amp; Packing Math Work</h2>
-              <p class="modal-subtitle">Live receipt for bricks settled inside your tumbler</p>
+              <p id="explainer-subtitle" class="modal-subtitle">
+                Live receipt for bricks settled inside your tumbler
+              </p>
             </div>
             <button
               id="btn-close-explainer"

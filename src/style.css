@@ -367,6 +367,65 @@ body {
   color: #f7f5ef;
 }
 
+.stepper {
+  display: grid;
+  grid-template-columns: 36px 1fr 36px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.stepper-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 5px 0;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.stepper-btn:hover:not(:disabled) {
+  background: var(--surface-tint);
+}
+
+.stepper-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.stepper-input {
+  appearance: textfield;
+  -moz-appearance: textfield;
+  width: 100%;
+  min-width: 0;
+  border: none;
+  border-left: 1px solid var(--hairline);
+  border-right: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  padding: 5px 4px;
+  outline: none;
+}
+
+.stepper-input::-webkit-inner-spin-button,
+.stepper-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.stepper-input:focus {
+  background: var(--surface-hover);
+}
+
 .actions-group {
   gap: 6px;
 }
@@ -811,9 +870,9 @@ kbd {
 
   .control-panel {
     display: none;
-    max-height: 54vh;
-    padding: 10px 12px;
-    gap: 9px;
+    max-height: 60vh;
+    padding: 9px 12px;
+    gap: 8px;
     background: transparent;
     border: none;
     border-bottom: 1px solid var(--hairline);

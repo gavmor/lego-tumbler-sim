@@ -18,6 +18,7 @@ import {
 
 export interface PricingConfig {
   readonly cupPrice: number;
+  readonly cupCount: number;
   readonly currency: CurrencyConfig;
   readonly freeShippingThreshold: number;
 }
@@ -33,12 +34,15 @@ export interface BrickInstance {
 }
 
 export interface SimulationStats {
+  readonly cupCount: number;
+  readonly insidePerCup: number;
   readonly insideCount: number;
   readonly overflowCount: number;
   readonly totalSpawned: number;
   readonly brickVolumeCm3: number;
   readonly tumblerVolumeCm3: number;
   readonly packingEfficiencyPct: number;
+  readonly totalCupCost: number;
   readonly costPerBrick: number | null;
   readonly pabParts: number;
   readonly pabServiceFee: number;
@@ -48,6 +52,7 @@ export interface SimulationStats {
   readonly savingsVsPabPartsOnly: number;
   readonly isPouring: boolean;
   readonly isShaking: boolean;
+  readonly countsByKindPerCup: Record<BrickKindId, number>;
   readonly countsByKind: Record<BrickKindId, number>;
 }
 
@@ -581,7 +586,9 @@ export class LegoTumblerPhysics {
 
   public getStats(pricing: PricingConfig): SimulationStats {
     const { cupPrice, currency, freeShippingThreshold } = pricing;
-    const countsByKind: Record<BrickKindId, number> = {
+    const cupCount = Math.max(1, Math.floor(pricing.cupCount));
+
+    const countsByKindPerCup: Record<BrickKindId, number> = {
       "2x4": 0,
       "2x2": 0,
       "1x2": 0,
@@ -589,28 +596,42 @@ export class LegoTumblerPhysics {
       plate2x2: 0,
     };
 
-    let insideCount = 0;
+    let insidePerCup = 0;
     let overflowCount = 0;
-    let brickVolumeCm3 = 0;
-    let pabParts = 0;
+    let brickVolumePerCupCm3 = 0;
+    let pabPartsPerCup = 0;
 
     for (const brick of this.bricks) {
       if (brick.insideTumbler) {
-        insideCount += 1;
-        countsByKind[brick.kind] += 1;
+        insidePerCup += 1;
+        countsByKindPerCup[brick.kind] += 1;
         const spec = BRICK_SPECS[brick.kind];
-        brickVolumeCm3 += spec.pitchVolumeCm3;
-        pabParts += getBrickPabPrice(brick.kind, currency);
+        brickVolumePerCupCm3 += spec.pitchVolumeCm3;
+        pabPartsPerCup += getBrickPabPrice(brick.kind, currency);
       } else {
         overflowCount += 1;
       }
     }
 
-    const tumblerVolumeCm3 = this.tumblerSpec.volumeCm3;
-    const packingEfficiencyPct =
-      tumblerVolumeCm3 > 0 ? (brickVolumeCm3 / tumblerVolumeCm3) * 100 : 0;
+    const countsByKind: Record<BrickKindId, number> = {
+      "2x4": countsByKindPerCup["2x4"] * cupCount,
+      "2x2": countsByKindPerCup["2x2"] * cupCount,
+      "1x2": countsByKindPerCup["1x2"] * cupCount,
+      "1x1": countsByKindPerCup["1x1"] * cupCount,
+      plate2x2: countsByKindPerCup.plate2x2 * cupCount,
+    };
 
-    const costPerBrick = insideCount > 0 ? cupPrice / insideCount : null;
+    const insideCount = insidePerCup * cupCount;
+    const brickVolumeCm3 = brickVolumePerCupCm3 * cupCount;
+    const tumblerVolumeCm3 = this.tumblerSpec.volumeCm3 * cupCount;
+    const packingEfficiencyPct =
+      this.tumblerSpec.volumeCm3 > 0
+        ? (brickVolumePerCupCm3 / this.tumblerSpec.volumeCm3) * 100
+        : 0;
+
+    const totalCupCost = cupPrice * cupCount;
+    const costPerBrick = insideCount > 0 ? totalCupCost / insideCount : null;
+    const pabParts = pabPartsPerCup * cupCount;
 
     let pabServiceFee = 0;
     let pabShipping = 0;
@@ -624,16 +645,19 @@ export class LegoTumblerPhysics {
       pabStandaloneTotal = pabParts + pabServiceFee + pabShipping;
     }
 
-    const savingsVsPab = insideCount > 0 ? pabStandaloneTotal - cupPrice : 0;
-    const savingsVsPabPartsOnly = insideCount > 0 ? pabParts - cupPrice : 0;
+    const savingsVsPab = insideCount > 0 ? pabStandaloneTotal - totalCupCost : 0;
+    const savingsVsPabPartsOnly = insideCount > 0 ? pabParts - totalCupCost : 0;
 
     return {
+      cupCount,
+      insidePerCup,
       insideCount,
       overflowCount,
       totalSpawned: this.bricks.length,
       brickVolumeCm3,
       tumblerVolumeCm3,
       packingEfficiencyPct,
+      totalCupCost,
       costPerBrick,
       pabParts,
       pabServiceFee,
@@ -643,6 +667,7 @@ export class LegoTumblerPhysics {
       savingsVsPabPartsOnly,
       isPouring: this.pouring,
       isShaking: this.shakeTimer > 0,
+      countsByKindPerCup,
       countsByKind,
     };
   }
