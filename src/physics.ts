@@ -37,8 +37,11 @@ export interface SimulationStats {
   readonly packingEfficiencyPct: number;
   readonly costPerBrickUsd: number | null;
   readonly pabPartsUsd: number;
+  readonly pabServiceFeeUsd: number;
+  readonly pabShippingUsd: number;
   readonly pabStandaloneTotalUsd: number;
   readonly savingsVsPabUsd: number;
+  readonly savingsVsPabPartsOnlyUsd: number;
   readonly isPouring: boolean;
   readonly isShaking: boolean;
   readonly countsByKind: Record<BrickKindId, number>;
@@ -604,16 +607,19 @@ export class LegoTumblerPhysics {
 
     const costPerBrickUsd = insideCount > 0 ? cupPriceUsd / insideCount : null;
 
+    let pabServiceFeeUsd = 0;
+    let pabShippingUsd = 0;
     let pabStandaloneTotalUsd = 0;
     if (insideCount > 0) {
-      const serviceFee =
+      pabServiceFeeUsd =
         pabPartsUsd < LEGO_COM_PAB_SERVICE_FEE_THRESHOLD_USD ? LEGO_COM_PAB_SERVICE_FEE_USD : 0;
-      const shipping =
+      pabShippingUsd =
         pabPartsUsd < LEGO_COM_FREE_SHIPPING_THRESHOLD_USD ? LEGO_COM_SHIPPING_USD : 0;
-      pabStandaloneTotalUsd = pabPartsUsd + serviceFee + shipping;
+      pabStandaloneTotalUsd = pabPartsUsd + pabServiceFeeUsd + pabShippingUsd;
     }
 
     const savingsVsPabUsd = insideCount > 0 ? pabStandaloneTotalUsd - cupPriceUsd : 0;
+    const savingsVsPabPartsOnlyUsd = insideCount > 0 ? pabPartsUsd - cupPriceUsd : 0;
 
     return {
       insideCount,
@@ -624,8 +630,11 @@ export class LegoTumblerPhysics {
       packingEfficiencyPct,
       costPerBrickUsd,
       pabPartsUsd,
+      pabServiceFeeUsd,
+      pabShippingUsd,
       pabStandaloneTotalUsd,
       savingsVsPabUsd,
+      savingsVsPabPartsOnlyUsd,
       isPouring: this.pouring,
       isShaking: this.shakeTimer > 0,
       countsByKind,

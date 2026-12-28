@@ -20,7 +20,18 @@
 
       <header class="hud-top-left">
         <div class="title-block">
-          <h1>LEGO Tumbler Solver</h1>
+          <div class="title-row">
+            <h1>LEGO Tumbler Solver</h1>
+            <button
+              id="btn-open-explainer"
+              type="button"
+              class="explain-link"
+              aria-haspopup="dialog"
+              aria-controls="explainer-modal"
+            >
+              How PaB &amp; math work
+            </button>
+          </div>
           <p class="subtitle">
             Real-time 3D rigid-body packing (<span id="spec-summary">16 oz · 473 cm³</span>)
           </p>
@@ -45,11 +56,21 @@
             <span id="stat-cup-price" class="metric-sub">at $15.00 cup</span>
           </div>
 
-          <div class="metric">
-            <span class="metric-label">vs. LEGO.com PaB</span>
+          <button
+            id="btn-explain-pab"
+            type="button"
+            class="metric metric-btn"
+            aria-haspopup="dialog"
+            aria-controls="explainer-modal"
+            title="Click to see the itemized LEGO.com Pick a Brick receipt and formulas"
+          >
+            <span class="metric-label metric-label-row">
+              <span>vs. LEGO.com PaB</span>
+              <span class="explain-cue">Receipt ↗</span>
+            </span>
             <strong id="stat-vs-web" class="metric-value">—</strong>
             <span id="stat-web-detail" class="metric-sub">incl. fees &amp; shipping</span>
-          </div>
+          </button>
         </section>
       </header>
 
@@ -139,10 +160,142 @@
         <footer class="panel-footer">
           <span>FOSS: Rapier3D (Apache-2.0) · Three.js (MIT)</span>
           <span class="kbd-hints"
-            ><kbd>Space</kbd> Pour · <kbd>S</kbd> Shake · <kbd>R</kbd> Reset</span
+            ><kbd>Space</kbd> Pour · <kbd>S</kbd> Shake · <kbd>R</kbd> Reset ·
+            <kbd>?</kbd> Math</span
           >
         </footer>
       </aside>
+
+      <div id="explainer-backdrop" class="modal-backdrop" hidden>
+        <section
+          id="explainer-modal"
+          class="explainer-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="explainer-title"
+        >
+          <header class="modal-header">
+            <div>
+              <h2 id="explainer-title">How PaB &amp; Packing Math Are Calculated</h2>
+              <p class="modal-subtitle">
+                Live breakdown for the bricks currently settled inside your tumbler
+              </p>
+            </div>
+            <button
+              id="btn-close-explainer"
+              type="button"
+              class="modal-close"
+              aria-label="Close breakdown"
+            >
+              ×
+            </button>
+          </header>
+
+          <div class="modal-body">
+            <section class="explainer-section">
+              <h3>1. LEGO.com Pick a Brick (PaB) Estimate</h3>
+              <p class="explainer-lead">
+                <strong>PaB</strong> stands for LEGO.com's official
+                <strong>Pick a Brick</strong> store (US pricing), where loose individual parts are
+                sold per piece plus small-order fees:
+              </p>
+
+              <div class="receipt-box">
+                <table class="receipt-table" aria-label="Itemized Pick a Brick cost breakdown">
+                  <thead>
+                    <tr>
+                      <th>Element</th>
+                      <th class="num">Qty</th>
+                      <th class="num">Est. PaB ea.</th>
+                      <th class="num">Subtotal</th>
+                    </tr>
+                  </thead>
+                  <tbody id="receipt-rows"></tbody>
+                  <tfoot>
+                    <tr class="receipt-subtotal">
+                      <td colspan="3">Parts subtotal</td>
+                      <td id="receipt-parts" class="num">$0.00</td>
+                    </tr>
+                    <tr>
+                      <td colspan="3">
+                        PaB service fee
+                        <span id="receipt-fee-note" class="receipt-note"
+                          >($7.00 under $14 parts; waived at $14+)</span
+                        >
+                      </td>
+                      <td id="receipt-fee" class="num">$0.00</td>
+                    </tr>
+                    <tr>
+                      <td colspan="3">
+                        US standard shipping
+                        <span id="receipt-ship-note" class="receipt-note"
+                          >($6.95 under $35 order; free at $35+)</span
+                        >
+                      </td>
+                      <td id="receipt-ship" class="num">$0.00</td>
+                    </tr>
+                    <tr class="receipt-total">
+                      <td colspan="3">Standalone LEGO.com PaB total</td>
+                      <td id="receipt-total" class="num">$0.00</td>
+                    </tr>
+                  </tfoot>
+                </table>
+
+                <div class="verdict-grid">
+                  <div class="verdict-item">
+                    <span class="verdict-label">vs. Standalone LEGO.com order</span>
+                    <strong id="verdict-standalone" class="verdict-val">—</strong>
+                    <span id="verdict-standalone-sub" class="verdict-sub"
+                      >Includes fees + shipping</span
+                    >
+                  </div>
+                  <div class="verdict-item">
+                    <span class="verdict-label"
+                      >vs. Parts only (if already hitting $35+ free ship)</span
+                    >
+                    <strong id="verdict-parts-only" class="verdict-val">—</strong>
+                    <span id="verdict-parts-only-sub" class="verdict-sub"
+                      >Excludes service fee &amp; shipping</span
+                    >
+                  </div>
+                </div>
+              </div>
+
+              <p class="explainer-footnote">
+                Assumed US Pick a Brick averages: 2×4 <code>$0.23</code>, 2×2 <code>$0.13</code>,
+                1×2 <code>$0.10</code>, 1×1 <code>$0.07</code>, 2×2 Plate <code>$0.07</code>
+                (actual LEGO.com prices vary slightly by color). For reference, LEGO Classic bulk
+                boxes run ~<code>$0.07–$0.08/pc</code>, and used common bricks on BrickLink can cost
+                less before shipping.
+              </p>
+            </section>
+
+            <section class="explainer-section">
+              <h3>2. Tumbler Volume &amp; Packing Density</h3>
+              <div class="formula-list">
+                <div class="formula-row">
+                  <span class="formula-label">Exact inner frustum volume</span>
+                  <code id="math-frustum" class="formula-code">V = (π·h/3)·(r₀² + r₀r₁ + r₁²)</code>
+                </div>
+                <div class="formula-row">
+                  <span class="formula-label">Packing density</span>
+                  <code id="math-density" class="formula-code"
+                    >Σ(brick pitch volume) ÷ tumbler volume</code
+                  >
+                </div>
+              </div>
+              <p class="explainer-footnote">
+                Each brick's volume uses its interlocked pitch envelope (<code
+                  >studsX × 8 mm × studsZ × 8 mm × 9.6 mm</code
+                >, or <code>3.2 mm</code> for plates—studs nest when stacked). The Rapier3D physics
+                world runs at <code>1 unit = 1 cm</code> with a 24-stave tapered glass collider,
+                compound brick+stud colliders, and CCD. A brick counts as <em>inside</em> only when
+                its body sits within the cavity below the rim line.
+              </p>
+            </section>
+          </div>
+        </section>
+      </div>
     </main>
 
     <script type="module" src="/src/main.ts"></script>
